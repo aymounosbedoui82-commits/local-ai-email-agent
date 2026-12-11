@@ -1,0 +1,25 @@
+# Secrets (never commit)
+.env
+credentials/
+client_secret.json
+client-secret.json
+token.json
+
+# Runtime data (may contain real email content)
+logs/
+backups/
+notified_emails.json
+*.pid
+llama-server.active.json
+
+# Large binaries / models
+models/
+llama-cpp/
+*.gguf
+
+# Python
+__pycache__/
+*.pyc
+*.egg-info/
+.venv/
+.pytest_cache/

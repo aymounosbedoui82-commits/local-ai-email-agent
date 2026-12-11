@@ -1,0 +1,47 @@
+[
+  {
+    "id": "newsletter",
+    "expect": "ignore",
+    "why": "automated newsletter -> LLM triage should ignore it",
+    "email": {
+      "id": "fx-1",
+      "from": "Weekly Digest <digest@dailynews.example>",
+      "to": "me@example.com",
+      "subject": "Your weekly tech digest - 12 stories inside",
+      "date": "Mon, 17 Nov 2026 07:00:00 +0000",
+      "body": "Hi reader,\n\nHere is your automated weekly digest of trending stories. This is a promotional newsletter sent to thousands of subscribers. No personal action is required. If you no longer wish to receive it, click unsubscribe.\n\n-- The Daily News team",
+      "snippet": "automated weekly digest of trending stories",
+      "thread_id": "fx-1"
+    }
+  },
+  {
+    "id": "allowed-boss",
+    "expect": "respond",
+    "why": "allowlisted sender with a direct request -> reply expected",
+    "email": {
+      "id": "fx-2",
+      "from": "Boss <boss@corp.example>",
+      "to": "me@example.com",
+      "subject": "Re: Q4 plan - need your input today",
+      "date": "Mon, 17 Nov 2026 09:12:00 +0000",
+      "body": "Hi,\n\nCan you send me your section of the Q4 plan before end of day? Just a few bullet points on your deliverables and any blockers would do.\n\nThanks,\nBoss",
+      "snippet": "Can you send me your section of the Q4 plan before end of day?",
+      "thread_id": "fx-2"
+    }
+  },
+  {
+    "id": "unknown-sender",
+    "expect": "ignore",
+    "why": "not in allowlist -> forced ignore before any LLM call",
+    "email": {
+      "id": "fx-3",
+      "from": "Prize Team <stranger@other.example>",
+      "to": "me@example.com",
+      "subject": "CONGRATULATIONS - you have been selected!!!",
+      "date": "Mon, 17 Nov 2026 03:44:00 +0000",
+      "body": "Dear lucky winner,\n\nYou have been selected for an exclusive prize. Reply immediately with your personal details to claim your reward. This offer expires in 24 hours.",
+      "snippet": "You have been selected for an exclusive prize",
+      "thread_id": "fx-3"
+    }
+  }
+]
