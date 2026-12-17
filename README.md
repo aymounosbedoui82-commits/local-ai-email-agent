@@ -1,7 +1,7 @@
 # Local AI Email Agent
 
 **An AI agent that triages your Gmail inbox and drafts replies, running 100 % on your own machine.**
-LangGraph · Qwen 2.5 7B on llama.cpp (CUDA) · PostgreSQL + pgvector in Docker · Streamlit dashboard
+LangGraph · Qwen 2.5 7B on llama.cpp (CUDA) · PostgreSQL + pgvector in Docker · Streamlit dashboard · MCP server
 
 The agent reads new emails and decides, for each one, whether to **ignore** it, **notify** you, or **respond**.
 When a reply is needed, it writes a draft in Gmail. **Nothing is ever sent without a human clicking "Approve & Send".**
@@ -25,6 +25,7 @@ No cloud AI API is used: the language model runs locally, so email content never
 - **Human in the loop**: the only send path is a human action, either the "Approve & Send" button or `python -m src.main approve <draft_id>`.
 - **Two-tier memory in PostgreSQL**: LangGraph checkpoints for conversation state, plus a long-term store of distilled user preferences ("prefer short replies", "ignore newsletters"). Preferences are merged additively, and raw email bodies are never stored.
 - **Chat with your mailbox**: search (including Archive, Spam and Trash), summarize, read PDF / Word / Excel attachments, draft replies. Replies follow the user's language.
+- **MCP server**: the same mailbox tools are exposed over the Model Context Protocol, so Claude Desktop or any MCP client can search the inbox and create drafts (still no send tool).
 - **Audit log**: every tool call is written to `logs/audit.jsonl`.
 - **Background watcher**: checks the inbox every 15 minutes and shows a Windows desktop notification for emails that need attention.
 - **Runs on a consumer GPU**: Qwen 2.5 7B in Q4_K_M with a quantized KV cache. The launcher steps down GPU layers automatically if memory runs out.
@@ -56,6 +57,7 @@ flowchart LR
 | Memory | PostgreSQL 16 + pgvector (Docker Compose), LangGraph `PostgresSaver` and `PostgresStore` |
 | Email | Gmail API with OAuth (`gmail.modify` scope only: read + drafts) |
 | Interface | Streamlit dashboard, command-line tool, background watcher with desktop notifications |
+| Integrations | MCP server (Python SDK `mcp` 2.x, stdio transport) for Claude Desktop and other MCP clients |
 | Attachments | pypdf, python-docx, openpyxl / pandas |
 | Quality | pytest (graph tests with fake LLM and fake mailbox, memory tests on a real PostgreSQL) |
 
@@ -64,6 +66,7 @@ flowchart LR
 ```
 app.py                     Streamlit dashboard (Inbox + Chat tabs)
 watcher.py                 15-minute background checker with desktop notifications
+mcp_server.py              MCP server: search_email, get_recent_emails, create_draft, get_triage_preferences
 src/
   config.py                settings from .env, make_llm()
   agent/                   state.py, triage.py, response.py, graph.py
@@ -121,6 +124,42 @@ python -m src.main feedback "prefer concise replies; ignore newsletters"
 powershell -File start-watcher.ps1             # background watcher
 ```
 
+## Use it from Claude Desktop (MCP)
+
+`mcp_server.py` exposes four tools over the [Model Context Protocol](https://modelcontextprotocol.io):
+
+| Tool | What it does |
+|---|---|
+| `search_email` | Gmail search with Gmail syntax (the same tool the LangGraph agent uses) |
+| `get_recent_emails` | newest messages in the inbox |
+| `create_draft` | creates a Gmail **draft**; nothing is sent |
+| `get_triage_preferences` | long-term preferences stored in PostgreSQL |
+
+The server reuses the agent's own tools, so the same guardrails apply: no send tool, no invented addresses, and every call goes to the audit log.
+
+**Test it** with the MCP Inspector:
+
+```powershell
+npx @modelcontextprotocol/inspector C:\path\to\local-ai-email-agent\.venv\Scripts\python.exe C:\path\to\local-ai-email-agent\mcp_server.py
+```
+
+**Connect it to Claude Desktop** by adding this to `claude_desktop_config.json`, then restart the app:
+
+```json
+{
+  "mcpServers": {
+    "email-agent": {
+      "command": "C:\\path\\to\\local-ai-email-agent\\.venv\\Scripts\\python.exe",
+      "args": ["C:\\path\\to\\local-ai-email-agent\\mcp_server.py"]
+    }
+  }
+}
+```
+
+Two details that matter with stdio MCP servers:
+- **stdout belongs to the protocol.** All `print()` output from the project is redirected to stderr, otherwise it would corrupt the MCP messages.
+- **No interactive prompts.** If the Gmail token is missing or expired, the tools return a clear message asking you to run `python -m src.main auth` in a terminal, instead of waiting for input that can never arrive.
+
 ## Gmail setup (one time)
 
 1. In Google Cloud Console, create a project and enable the **Gmail API**.
@@ -155,6 +194,7 @@ pytest -q                     # 8 tests
 ## Status
 
 Personal project, built to learn agentic AI with a fully local stack. The core works end to end: triage, drafts, approval, memory, dashboard and watcher.
+The agent can also be used from Claude Desktop through its MCP server.
 Next on the roadmap: an evaluation set to measure triage accuracy, a vector search over past emails (pgvector), and support for other mail providers through the `EmailClient` interface.
 
 ## Author

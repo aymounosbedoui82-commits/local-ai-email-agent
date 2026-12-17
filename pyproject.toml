@@ -23,6 +23,7 @@ dependencies = [
     "pandas>=2.0.0",
     "openpyxl>=3.1.0",
     "streamlit>=1.40.0",
+    "mcp>=2.3.0",
 ]
 
 [project.optional-dependencies]
